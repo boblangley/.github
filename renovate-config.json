@@ -1,10 +1,14 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended",
-    ":maintainLockFilesWeekly"
+    "github>wyrd-company/.github:renovate-config"
   ],
-  "automerge": false,
-  "prConcurrentLimit": 3,
-  "prHourlyLimit": 2
+  "packageRules": [
+    {
+      "description": "Propose releases of the NuGet package we maintain without waiting. Only its nuget.org owner, boblangley, can publish it.",
+      "matchDatasources": ["nuget"],
+      "matchPackageNames": ["Community.NServiceBus.Transport.Nats"],
+      "minimumReleaseAge": null
+    }
+  ]
 }
