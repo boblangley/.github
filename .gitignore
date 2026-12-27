@@ -1,0 +1,17 @@
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Editor and operating system state
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Tool caches and local overrides
+.rumdl_cache/
+.task/
+lefthook-local.yml
+node_modules/

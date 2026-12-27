@@ -3,8 +3,7 @@ Bob Langley's public profile
 
 ## Renovate
 
-This repository defines the independent Renovate preset for the boblangley owner.
-Repositories under this owner can extend it with:
+This repository defines the independent Renovate preset for the boblangley owner. Repositories under this owner can extend it with:
 
 ```json
 {
