@@ -1,0 +1,4 @@
+$schema: https://refinery.systems/ontology/term
+title: Preset
+description: >-
+  A Renovate configuration that other repositories take by naming it in `extends`. This repository's preset is [renovate-config.json](../../renovate-config.json), which itself takes the Wyrd Company preset.
