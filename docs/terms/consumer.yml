@@ -1,0 +1,4 @@
+$schema: https://refinery.systems/ontology/term
+title: Consumer
+description: >-
+  A repository whose Renovate configuration names this repository's [preset](preset.yml) in `extends`.
