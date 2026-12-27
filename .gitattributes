@@ -1,2 +1,5 @@
 # Store text with LF line endings in the repository.
 * text=auto
+
+# Lockfiles are written by tools. Marking them collapses them in pull request diffs.
+.devcontainer/devcontainer-lock.json linguist-generated=true
