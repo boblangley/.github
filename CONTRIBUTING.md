@@ -1,5 +1,7 @@
 # Contributing to .github
 
+This guide covers the [boblangley/.github](https://github.com/boblangley/.github) repository. GitHub also shows it for repositories under `boblangley` that have no `CONTRIBUTING.md` of their own. If you came here from one of those, report issues and propose changes in that repository; the setup and checks below do not apply to it.
+
 ## Reporting an issue
 
 Use [GitHub Issues](https://github.com/boblangley/.github/issues) to report a bug or propose a change. Say what you expected Renovate to do, what it did, and link the repository or pull request where you saw it.
