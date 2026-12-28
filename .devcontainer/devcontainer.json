@@ -17,5 +17,5 @@
     }
   },
   // renovate: datasource=npm depName=lefthook
-  "postCreateCommand": "npm install --global --ignore-scripts lefthook@2.3.3 && lefthook install"
+  "postCreateCommand": "npm install --global --ignore-scripts lefthook@2.3.3 && pnpm install --frozen-lockfile && lefthook install"
 }

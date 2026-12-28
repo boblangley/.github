@@ -13,6 +13,7 @@ Open the repository in its Dev Container ([.devcontainer/devcontainer.json](.dev
 To set up without the Dev Container, install those tools and [jq](https://jqlang.org/), then run:
 
 ```sh
+task install
 lefthook install
 ```
 

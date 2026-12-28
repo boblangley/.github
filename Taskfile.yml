@@ -5,17 +5,18 @@ version: "3"
 env:
   # pnpm does not run re2's native build, and the validator works with JavaScript regular expressions.
   RENOVATE_X_IGNORE_RE2: "true"
+  PATH: "{{.PNPM_DIR}}:{{.PATH}}"
 
 vars:
+  # Prepend the resolved pnpm binary's directory to PATH so Task works with both Corepack shims and npm-installed pnpm symlinks.
+  PNPM_DIR:
+    sh: 'p=$(command -v pnpm); real=$(readlink -f "$p" 2>/dev/null || printf "%s" "$p"); dirname "$real"'
   # renovate: datasource=pypi depName=rumdl
   RUMDL_VERSION: "0.4.4"
   # renovate: datasource=pypi depName=ryl
   RYL_VERSION: "0.31.0"
-  # renovate: datasource=npm depName=renovate
-  RENOVATE_VERSION: "45.49.13"
   RUMDL: uvx --no-build --exclude-newer '3 days' --from rumdl=={{.RUMDL_VERSION}} rumdl
   RYL: uvx --no-build --exclude-newer '3 days' --from ryl=={{.RYL_VERSION}} ryl
-  VALIDATOR: pnpm --config.minimum-release-age=4320 dlx --package=renovate@{{.RENOVATE_VERSION}} renovate-config-validator
 
 tasks:
   default:
@@ -24,15 +25,21 @@ tasks:
       - task --list
     silent: true
 
-  test:
-    desc: Validate the Renovate preset and this repository's Renovate configuration
+  install:
+    desc: Install the locked Renovate validator dependencies
     cmds:
-      - "{{.VALIDATOR}} --strict --no-global renovate-config.json renovate.json"
+      - pnpm install --frozen-lockfile
+
+  test:
+    desc: Validate the Renovate preset, this repository's Renovate configuration, and referenced presets
+    cmds:
+      - pnpm exec renovate-config-validator --strict --no-global renovate-config.json renovate.json
+      - node scripts/check-presets.mjs
 
   lint:
     desc: Check JSON, Markdown and YAML and their formatting, changing nothing
     cmds:
-      - jq empty renovate-config.json renovate.json
+      - jq empty renovate-config.json renovate.json package.json
       - "{{.RUMDL}} check ."
       - "{{.RYL}} check ."
       - "{{.RYL}} format --check ."
