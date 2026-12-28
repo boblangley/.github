@@ -18,33 +18,35 @@ If the repository already has an active Renovate configuration anywhere Renovate
 Only if the repository has no Renovate configuration yet, create `renovate.json` at its root:
 
 ```sh
-found=""
-for cfg in renovate.json renovate.jsonc renovate.json5 .github/renovate.json .github/renovate.jsonc .github/renovate.json5 .gitlab/renovate.json .gitlab/renovate.jsonc .gitlab/renovate.json5 .renovaterc .renovaterc.json .renovaterc.jsonc .renovaterc.json5; do
-  if [ -e "$cfg" ]; then
-    found="$cfg"
-    break
+(
+  found=""
+  for cfg in renovate.json renovate.jsonc renovate.json5 .github/renovate.json .github/renovate.jsonc .github/renovate.json5 .gitlab/renovate.json .gitlab/renovate.jsonc .gitlab/renovate.json5 .renovaterc .renovaterc.json .renovaterc.jsonc .renovaterc.json5; do
+    if [ -e "$cfg" ]; then
+      found="$cfg"
+      break
+    fi
+  done
+  if [ -z "$found" ] && [ -e package.json ]; then
+    pkg_check_rc=0
+    node -e 'const pkg = JSON.parse(require("node:fs").readFileSync("package.json", "utf8")); process.exit(Object.hasOwn(pkg, "renovate") ? 0 : 10)' || pkg_check_rc=$?
+    if [ "$pkg_check_rc" -eq 0 ]; then
+      found="package.json (renovate key)"
+    elif [ "$pkg_check_rc" -ne 10 ]; then
+      echo "Could not inspect package.json for an existing renovate key; check it manually before creating renovate.json." >&2
+      exit 1
+    fi
   fi
-done
-if [ -z "$found" ] && [ -e package.json ]; then
-  status=0
-  node -e 'const pkg = JSON.parse(require("node:fs").readFileSync("package.json", "utf8")); process.exit(Object.hasOwn(pkg, "renovate") ? 0 : 10)' || status=$?
-  if [ "$status" -eq 0 ]; then
-    found="package.json (renovate key)"
-  elif [ "$status" -ne 10 ]; then
-    echo "Could not inspect package.json for an existing renovate key; check it manually before creating renovate.json." >&2
-    exit 1
-  fi
-fi
-if [ -n "$found" ]; then
-  echo "Update existing Renovate config: $found" >&2
-else
-  cat > renovate.json <<'JSON'
+  if [ -n "$found" ]; then
+    echo "Update existing Renovate config: $found" >&2
+  else
+    cat > renovate.json <<'JSON'
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["github>boblangley/.github:renovate-config"]
 }
 JSON
-fi
+  fi
+)
 ```
 
 Keep rules that only that repository needs in its own Renovate configuration, under `packageRules`.
