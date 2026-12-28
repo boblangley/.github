@@ -13,18 +13,21 @@ One Renovate preset for every repository under `boblangley`, so dependency-updat
 
 ## Install
 
-If the repository already has an active Renovate configuration anywhere Renovate looks (`renovate.json`, `renovate.json5`, `.github/renovate.json`, `.github/renovate.json5`, `.gitlab/renovate.json`, `.gitlab/renovate.json5`, `.renovaterc`, `.renovaterc.json`, or `.renovaterc.json5`), update that file by adding `"github>boblangley/.github:renovate-config"` to its `extends` array so any existing `packageRules` or repository-specific settings stay intact. Do not create a second root `renovate.json` alongside an existing `.github/renovate.json`, because Renovate selects a root config first and ignores the existing file.
+If the repository already has an active Renovate configuration anywhere Renovate looks (`renovate.json`, `renovate.jsonc`, `renovate.json5`, `.github/renovate.json`, `.github/renovate.jsonc`, `.github/renovate.json5`, `.gitlab/renovate.json`, `.gitlab/renovate.jsonc`, `.gitlab/renovate.json5`, `.renovaterc`, `.renovaterc.json`, `.renovaterc.jsonc`, `.renovaterc.json5`, or a `"renovate"` key in `package.json`), update that configuration by adding `"github>boblangley/.github:renovate-config"` to its `extends` array so any existing `packageRules` or repository-specific settings stay intact. Do not create a second root `renovate.json` alongside an existing configuration, because Renovate selects a root `renovate.json` first and ignores the existing file or `package.json` entry.
 
 Only if the repository has no Renovate configuration yet, create `renovate.json` at its root:
 
 ```sh
 found=""
-for cfg in renovate.json renovate.json5 .github/renovate.json .github/renovate.json5 .gitlab/renovate.json .gitlab/renovate.json5 .renovaterc .renovaterc.json .renovaterc.json5; do
+for cfg in renovate.json renovate.jsonc renovate.json5 .github/renovate.json .github/renovate.jsonc .github/renovate.json5 .gitlab/renovate.json .gitlab/renovate.jsonc .gitlab/renovate.json5 .renovaterc .renovaterc.json .renovaterc.jsonc .renovaterc.json5; do
   if [ -e "$cfg" ]; then
     found="$cfg"
     break
   fi
 done
+if [ -z "$found" ] && [ -e package.json ] && node -e 'const pkg = JSON.parse(require("node:fs").readFileSync("package.json", "utf8")); process.exit(Object.hasOwn(pkg, "renovate") ? 0 : 1)' 2>/dev/null; then
+  found="package.json (renovate key)"
+fi
 if [ -n "$found" ]; then
   echo "Update existing Renovate config: $found" >&2
 else

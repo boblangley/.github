@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { removedPresets } from "../node_modules/renovate/dist/config/presets/common.js";
+import { replaceArgs } from "../node_modules/renovate/dist/config/presets/index.js";
 import { getPreset as getInternalPreset } from "../node_modules/renovate/dist/config/presets/internal/index.js";
 import { parsePreset } from "../node_modules/renovate/dist/config/presets/parse.js";
 import { canonicalizeRelativePresets } from "../node_modules/renovate/dist/config/presets/relative.js";
@@ -100,11 +102,33 @@ function collectExtends(node, out = []) {
   return out;
 }
 
+function applyPresetParams(presetConfig, parsed) {
+  if (!parsed.params) {
+    return presetConfig;
+  }
+  const argMapping = {};
+  for (const [index, value] of parsed.params.entries()) {
+    argMapping[`arg${index}`] = value;
+  }
+  if (parsed.rawParams) {
+    argMapping.args = parsed.rawParams;
+  }
+  return replaceArgs(presetConfig, argMapping);
+}
+
 async function resolvePresetChain(ref, sourceLabel, visited = new Set()) {
   if (visited.has(ref)) {
     return;
   }
   visited.add(ref);
+
+  if (Object.hasOwn(removedPresets, ref)) {
+    const replacement = removedPresets[ref];
+    if (replacement === null) {
+      return;
+    }
+    return resolvePresetChain(replacement, sourceLabel, visited);
+  }
 
   let parsed;
   try {
@@ -119,7 +143,11 @@ async function resolvePresetChain(ref, sourceLabel, visited = new Set()) {
     if (!presetConfig) {
       throw new Error(`${sourceLabel}: unknown internal preset "${ref}"`);
     }
-  } else if (parsed.presetSource === "github") {
+    presetConfig = applyPresetParams(structuredClone(presetConfig), parsed);
+  } else if (parsed.presetSource === "github" || parsed.presetSource === "local") {
+    if (!parsed.repo) {
+      throw new Error(`${sourceLabel}: preset "${ref}" is missing a repository`);
+    }
     try {
       presetConfig = await fetchPreset({
         repo: parsed.repo,
@@ -130,27 +158,10 @@ async function resolvePresetChain(ref, sourceLabel, visited = new Set()) {
         fetch: fetchGitHubFile,
       });
     } catch (err) {
-      throw new Error(`${sourceLabel}: GitHub preset "${ref}" could not be resolved: ${err.message}`);
+      throw new Error(`${sourceLabel}: ${parsed.presetSource} preset "${ref}" could not be resolved: ${err.message}`);
     }
-    const copy = structuredClone(presetConfig);
-    canonicalizeRelativePresets(copy, parsed);
-    presetConfig = copy;
-  } else if (parsed.presetSource === "local") {
-    try {
-      presetConfig = await fetchPreset({
-        repo: LOCAL_REPO,
-        filePreset: parsed.presetName || "default",
-        presetPath: parsed.presetPath,
-        endpoint: "local://",
-        tag: undefined,
-        fetch: fetchGitHubFile,
-      });
-    } catch (err) {
-      throw new Error(`${sourceLabel}: local preset "${ref}" could not be resolved: ${err.message}`);
-    }
-    const copy = structuredClone(presetConfig);
-    canonicalizeRelativePresets(copy, { ...parsed, presetSource: "github", repo: LOCAL_REPO });
-    presetConfig = copy;
+    presetConfig = applyPresetParams(structuredClone(presetConfig), parsed);
+    canonicalizeRelativePresets(presetConfig, { ...parsed, presetSource: "github" });
   } else {
     throw new Error(
       `${sourceLabel}: unsupported preset source "${parsed.presetSource}" in "${ref}" (cannot verify)`,
