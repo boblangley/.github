@@ -25,8 +25,15 @@ for cfg in renovate.json renovate.jsonc renovate.json5 .github/renovate.json .gi
     break
   fi
 done
-if [ -z "$found" ] && [ -e package.json ] && node -e 'const pkg = JSON.parse(require("node:fs").readFileSync("package.json", "utf8")); process.exit(Object.hasOwn(pkg, "renovate") ? 0 : 1)' 2>/dev/null; then
-  found="package.json (renovate key)"
+if [ -z "$found" ] && [ -e package.json ]; then
+  status=0
+  node -e 'const pkg = JSON.parse(require("node:fs").readFileSync("package.json", "utf8")); process.exit(Object.hasOwn(pkg, "renovate") ? 0 : 10)' || status=$?
+  if [ "$status" -eq 0 ]; then
+    found="package.json (renovate key)"
+  elif [ "$status" -ne 10 ]; then
+    echo "Could not inspect package.json for an existing renovate key; check it manually before creating renovate.json." >&2
+    exit 1
+  fi
 fi
 if [ -n "$found" ]; then
   echo "Update existing Renovate config: $found" >&2

@@ -48,8 +48,8 @@ async function fetchGitHubFile(repo, fileName, _endpoint, tag) {
       throw new Error(PRESET_DEP_NOT_FOUND);
     }
   } else {
-    const ref = tag || "main";
-    const rawUrl = `https://raw.githubusercontent.com/${repo}/${ref}/${fileName}`;
+    const rawRef = tag ? tag.split("/").map(encodeURIComponent).join("/") : "HEAD";
+    const rawUrl = `https://raw.githubusercontent.com/${repo}/${rawRef}/${fileName}`;
     const headers = { "User-Agent": "boblangley-dot-github-preset-check" };
     try {
       content = await fetchUrlWithRetry(rawUrl, headers);
@@ -57,7 +57,8 @@ async function fetchGitHubFile(repo, fileName, _endpoint, tag) {
       if (rawErr.status === 404) {
         throw new Error(PRESET_DEP_NOT_FOUND);
       }
-      const apiUrl = `https://api.github.com/repos/${repo}/contents/${fileName}?ref=${encodeURIComponent(ref)}`;
+      const refQuery = tag ? `?ref=${encodeURIComponent(tag)}` : "";
+      const apiUrl = `https://api.github.com/repos/${repo}/contents/${fileName}${refQuery}`;
       try {
         content = await fetchUrlWithRetry(apiUrl, {
           ...headers,
@@ -67,7 +68,7 @@ async function fetchGitHubFile(repo, fileName, _endpoint, tag) {
         if (apiErr.status === 404) {
           throw new Error(PRESET_DEP_NOT_FOUND);
         }
-        throw new Error(`failed to fetch ${repo}/${fileName} (${ref}): ${apiErr.message}`);
+        throw new Error(`failed to fetch ${repo}/${fileName} (${tag || "HEAD"}): ${apiErr.message}`);
       }
     }
   }
