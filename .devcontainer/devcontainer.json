@@ -1,6 +1,8 @@
 {
   "name": "boblangley/.github",
-  "image": "mcr.microsoft.com/devcontainers/base:3.0.14-noble@sha256:88171bb581e19bbb45db77a16a3a5475e2f9ddce025b044c2e5a69a6a1e24fa1",
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
   "features": {
     "ghcr.io/devcontainers/features/node:2.1.2": {
       "version": "26.15.1",
@@ -10,10 +12,6 @@
     "ghcr.io/devcontainers-extra/features/go-task:1.0.6": {
       // renovate: datasource=github-releases depName=go-task/task
       "version": "3.55.0"
-    },
-    "ghcr.io/devcontainers-extra/features/uv:1.0.2": {
-      // renovate: datasource=github-releases depName=astral-sh/uv
-      "version": "0.14.0"
     }
   },
   // renovate: datasource=npm depName=lefthook

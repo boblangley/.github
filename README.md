@@ -9,16 +9,25 @@ One Renovate preset for every repository under `boblangley`, so dependency-updat
 ## Features
 
 - Takes the whole [Wyrd Company preset](https://github.com/wyrd-company/.github#renovate): releases wait three days before Renovate proposes them, GitHub Actions and container images are pinned to digests, patch and digest updates are batched on Mondays, and nothing merges automatically.
-- Releases of what we maintain do not wait. The Wyrd Company preset covers GitHub repositories and `ghcr.io` images of `boblangley`, and this preset adds the `Community.NServiceBus.Transport.Nats` NuGet package.
+- Releases of what we maintain do not wait. The Wyrd Company preset covers GitHub repositories and `ghcr.io` images of `boblangley`, and this preset adds the `Community.NServiceBus.Transport.Nats` NuGet package. Because that rule sets `registryUrls` to `https://api.nuget.org/v3/index.json` (where `boblangley` owns the package), Renovate queries nuget.org exclusively for that package and replaces any custom NuGet feed or mirror configured in a consumer repository; a mirror-only consumer that must not query public nuget.org should override the rule in its own `packageRules`.
 
 ## Install
 
-If the repository already has a `renovate.json`, add `"github>boblangley/.github:renovate-config"` to its `extends` array so any existing `packageRules` or repository-specific settings stay intact.
+If the repository already has an active Renovate configuration anywhere Renovate looks (`renovate.json`, `renovate.json5`, `.github/renovate.json`, `.github/renovate.json5`, `.gitlab/renovate.json`, `.gitlab/renovate.json5`, `.renovaterc`, `.renovaterc.json`, or `.renovaterc.json5`), update that file by adding `"github>boblangley/.github:renovate-config"` to its `extends` array so any existing `packageRules` or repository-specific settings stay intact. Do not create a second root `renovate.json` alongside an existing `.github/renovate.json`, because Renovate selects a root config first and ignores the existing file.
 
-If the repository has no `renovate.json` yet, create one at its root:
+Only if the repository has no Renovate configuration yet, create `renovate.json` at its root:
 
 ```sh
-if [ ! -e renovate.json ]; then
+found=""
+for cfg in renovate.json renovate.json5 .github/renovate.json .github/renovate.json5 .gitlab/renovate.json .gitlab/renovate.json5 .renovaterc .renovaterc.json .renovaterc.json5; do
+  if [ -e "$cfg" ]; then
+    found="$cfg"
+    break
+  fi
+done
+if [ -n "$found" ]; then
+  echo "Update existing Renovate config: $found" >&2
+else
   cat > renovate.json <<'JSON'
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
@@ -28,7 +37,7 @@ JSON
 fi
 ```
 
-Keep rules that only that repository needs in its own `renovate.json`, under `packageRules`.
+Keep rules that only that repository needs in its own Renovate configuration, under `packageRules`.
 
 ## Prerequisites
 
