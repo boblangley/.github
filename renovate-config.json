@@ -5,9 +5,10 @@
   ],
   "packageRules": [
     {
-      "description": "Propose releases of the NuGet package we maintain without waiting. Only its nuget.org owner, boblangley, can publish it.",
+      "description": "Propose releases of the NuGet package we maintain without waiting, restricted to nuget.org where boblangley owns the package.",
       "matchDatasources": ["nuget"],
       "matchPackageNames": ["Community.NServiceBus.Transport.Nats"],
+      "registryUrls": ["https://api.nuget.org/v3/index.json"],
       "minimumReleaseAge": null
     }
   ]

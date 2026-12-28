@@ -13,15 +13,19 @@ One Renovate preset for every repository under `boblangley`, so dependency-updat
 
 ## Install
 
-Add a `renovate.json` at the root of the repository:
+If the repository already has a `renovate.json`, add `"github>boblangley/.github:renovate-config"` to its `extends` array so any existing `packageRules` or repository-specific settings stay intact.
+
+If the repository has no `renovate.json` yet, create one at its root:
 
 ```sh
-cat > renovate.json <<'JSON'
+if [ ! -e renovate.json ]; then
+  cat > renovate.json <<'JSON'
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["github>boblangley/.github:renovate-config"]
 }
 JSON
+fi
 ```
 
 Keep rules that only that repository needs in its own `renovate.json`, under `packageRules`.
@@ -29,7 +33,7 @@ Keep rules that only that repository needs in its own `renovate.json`, under `pa
 ## Prerequisites
 
 - The [Renovate GitHub App](https://github.com/apps/renovate), or a self-hosted Renovate, with access to the repository.
-- [pnpm](https://pnpm.io/installation), for the check in the quickstart.
+- [Node.js](https://nodejs.org/) (`^24.22.3` or `^26.13.1`, required by Renovate's validator) and [pnpm](https://pnpm.io/installation), for the check in the quickstart.
 
 ## Quickstart
 
