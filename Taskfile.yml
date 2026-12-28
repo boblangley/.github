@@ -5,12 +5,18 @@ version: "3"
 env:
   # pnpm does not run re2's native build, and the validator works with JavaScript regular expressions.
   RENOVATE_X_IGNORE_RE2: "true"
-  PATH: "{{.PNPM_DIR}}:{{.PATH}}"
 
 vars:
-  # Prepend the resolved pnpm binary's directory to PATH so Task works with both Corepack shims and npm-installed pnpm symlinks.
+  # Prefer the native pnpm binary when pnpm was installed via npm --ignore-scripts
+  # (whose shebang-less wrapper fails direct execve in Task and Node), and fall
+  # back to the resolved pnpm directory for Corepack shims and standalone installs.
   PNPM_DIR:
-    sh: 'p=$(command -v pnpm); real=$(readlink -f "$p" 2>/dev/null || printf "%s" "$p"); dirname "$real"'
+    sh: |
+      p=$(command -v pnpm)
+      real=$(readlink -f "$p" 2>/dev/null || printf '%s' "$p")
+      dir=$(dirname "$real")
+      exe=$(ls "$dir"/node_modules/@pnpm/exe.*/pnpm 2>/dev/null | head -n 1 || true)
+      if [ -n "$exe" ] && [ -x "$exe" ]; then dirname "$exe"; else printf '%s' "$dir"; fi
   # renovate: datasource=pypi depName=rumdl
   RUMDL_VERSION: "0.4.4"
   # renovate: datasource=pypi depName=ryl
@@ -28,18 +34,19 @@ tasks:
   install:
     desc: Install the locked Renovate validator dependencies
     cmds:
-      - pnpm install --frozen-lockfile
+      - PATH="{{.PNPM_DIR}}:$PATH" pnpm install --frozen-lockfile
 
   test:
     desc: Validate the Renovate preset, this repository's Renovate configuration, and referenced presets
     cmds:
-      - pnpm exec renovate-config-validator --strict --no-global renovate-config.json renovate.json
+      - PATH="{{.PNPM_DIR}}:$PATH" pnpm exec renovate-config-validator --strict --no-global renovate-config.json renovate.json
       - node scripts/check-presets.mjs
 
   lint:
-    desc: Check JSON, Markdown and YAML and their formatting, changing nothing
+    desc: Check JSON, Markdown, YAML and dependency licenses, changing nothing
     cmds:
       - jq empty renovate-config.json renovate.json package.json
+      - PATH="{{.PNPM_DIR}}:$PATH" node scripts/check-licenses.mjs
       - "{{.RUMDL}} check ."
       - "{{.RYL}} check ."
       - "{{.RYL}} format --check ."
@@ -56,6 +63,11 @@ tasks:
     cmds:
       - "{{.RUMDL}} fmt ."
       - "{{.RYL}} format ."
+
+  audit:
+    desc: Check locked dependencies for known vulnerabilities (needs the network)
+    cmds:
+      - PATH="{{.PNPM_DIR}}:$PATH" pnpm audit
 
   check:
     desc: Run everything CI runs, before pushing

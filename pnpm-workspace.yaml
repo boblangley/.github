@@ -1,6 +1,47 @@
+# Supply-chain policy. A new release waits 3 days (4320 minutes) before it can
+# be installed, and no dependency may run an install script unless allowed here.
 minimumReleaseAge: 4320
+minimumReleaseAgeStrict: true
+strictDepBuilds: true
+blockExoticSubdeps: true
 allowBuilds:
   core-js-pure: false
   dtrace-provider: false
   protobufjs: false
   re2: false
+
+# Scoped, time-boxed ignores for unreachable transitive dev-only advisories in
+# renovate@45.49.13; review by 2027-03-27.
+# - tar (<8.0.2) via renovate > @yarnpkg/core > tar: 22 archive extraction and
+#   PAX header advisories. This repository invokes only renovate-config-validator
+#   and preset JSON parsing, never @yarnpkg/core or tarball extraction.
+# - glob (<=14.0.5) and minimatch (<11.0.8) via renovate > cacache > glob: 3
+#   glob-pattern advisories. Neither renovate-config-validator nor check-presets
+#   invokes cacache or passes untrusted glob patterns.
+audit:
+  ignore:
+    - GHSA-25mm-r35j-6hgm
+    - GHSA-343g-5v7x-x325
+    - GHSA-3wwj-8j6r-q339
+    - GHSA-4pf9-5fpx-xmr6
+    - GHSA-5qxq-cgm8-6j7r
+    - GHSA-6wwr-g865-f46r
+    - GHSA-72fp-85cc-g945
+    - GHSA-7c32-79xj-j3jp
+    - GHSA-9239-v992-p74f
+    - GHSA-98v3-7xjr-fg83
+    - GHSA-9hmx-4f52-v64x
+    - GHSA-c859-jr93-m5j4
+    - GHSA-ffhw-4r4q-5cwv
+    - GHSA-g3hv-75wg-m249
+    - GHSA-gvrf-jx37-rjv5
+    - GHSA-hqgx-p3r3-2cfg
+    - GHSA-jmj2-9c5q-vw73
+    - GHSA-mhqm-9wj8-w7r4
+    - GHSA-mpg7-vg3p-wc3m
+    - GHSA-p96f-8xj2-g85p
+    - GHSA-qv2w-fc3h-pm27
+    - GHSA-qxr8-q827-836c
+    - GHSA-rgjp-p5j7-w36x
+    - GHSA-wpwg-r92p-fjjh
+    - GHSA-xm6h-2993-3ch9

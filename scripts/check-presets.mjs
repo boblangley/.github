@@ -1,19 +1,25 @@
 #!/usr/bin/env node
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { getPreset as getInternalPreset } from "../node_modules/renovate/dist/config/presets/internal/index.js";
+import { parsePreset } from "../node_modules/renovate/dist/config/presets/parse.js";
+import { canonicalizeRelativePresets } from "../node_modules/renovate/dist/config/presets/relative.js";
+import {
+  PRESET_DEP_NOT_FOUND,
+  fetchPreset,
+  parsePreset as parsePresetJson,
+} from "../node_modules/renovate/dist/config/presets/util.js";
 
 const LOCAL_REPO = "boblangley/.github";
 const CONFIG_FILES = ["renovate-config.json", "renovate.json"];
-const GITHUB_PRESET_RE = /^github>([^/:]+)\/([^/:]+):([^#]+?)(?:#(.+))?$/;
+const FILE_CACHE = new Map();
 
-async function fetchJsonWithRetry(url, attempts = 3) {
+async function fetchUrlWithRetry(url, headers, attempts = 3) {
   let lastStatus;
   for (let i = 0; i < attempts; i++) {
-    const res = await fetch(url, {
-      headers: { "User-Agent": "boblangley-dot-github-preset-check" },
-    });
+    const res = await fetch(url, { headers });
     if (res.ok) {
-      return await res.json();
+      return await res.text();
     }
     lastStatus = res.status;
     if (res.status < 500 || i === attempts - 1) {
@@ -21,44 +27,145 @@ async function fetchJsonWithRetry(url, attempts = 3) {
     }
     await new Promise((r) => setTimeout(r, 500 * (i + 1)));
   }
-  throw new Error(`HTTP ${lastStatus} (${url})`);
+  const err = new Error(`HTTP ${lastStatus} (${url})`);
+  err.status = lastStatus;
+  throw err;
 }
 
-async function checkPreset(ref, sourceFile) {
-  const match = GITHUB_PRESET_RE.exec(ref);
-  if (!match) {
-    return;
+async function fetchGitHubFile(repo, fileName, _endpoint, tag) {
+  const key = `${repo}@${tag || "HEAD"}:${fileName}`;
+  if (FILE_CACHE.has(key)) {
+    return FILE_CACHE.get(key);
   }
-  const [, owner, repo, preset, gitRef] = match;
-  const slug = `${owner}/${repo}`;
 
-  if (slug === LOCAL_REPO && !gitRef) {
-    const localPath = resolve(`${preset}.json`);
-    let raw;
+  let content;
+  if (repo === LOCAL_REPO && !tag) {
     try {
-      raw = readFileSync(localPath, "utf8");
+      content = readFileSync(resolve(fileName), "utf8");
     } catch {
-      throw new Error(`${sourceFile}: local preset "${ref}" does not exist at ${preset}.json`);
+      throw new Error(PRESET_DEP_NOT_FOUND);
     }
-    JSON.parse(raw);
-    return;
+  } else {
+    const ref = tag || "main";
+    const rawUrl = `https://raw.githubusercontent.com/${repo}/${ref}/${fileName}`;
+    const headers = { "User-Agent": "boblangley-dot-github-preset-check" };
+    try {
+      content = await fetchUrlWithRetry(rawUrl, headers);
+    } catch (rawErr) {
+      if (rawErr.status === 404) {
+        throw new Error(PRESET_DEP_NOT_FOUND);
+      }
+      const apiUrl = `https://api.github.com/repos/${repo}/contents/${fileName}?ref=${encodeURIComponent(ref)}`;
+      try {
+        content = await fetchUrlWithRetry(apiUrl, {
+          ...headers,
+          Accept: "application/vnd.github.raw+json",
+        });
+      } catch (apiErr) {
+        if (apiErr.status === 404) {
+          throw new Error(PRESET_DEP_NOT_FOUND);
+        }
+        throw new Error(`failed to fetch ${repo}/${fileName} (${ref}): ${apiErr.message}`);
+      }
+    }
   }
 
-  const branch = gitRef || "main";
-  const url = `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${preset}.json`;
-  const data = await fetchJsonWithRetry(url).catch((err) => {
-    throw new Error(`${sourceFile}: remote preset "${ref}" failed: ${err.message}`);
-  });
-  if (!data || typeof data !== "object") {
-    throw new Error(`${sourceFile}: remote preset "${ref}" is not a JSON object (${url})`);
+  const parsed = parsePresetJson(content, fileName);
+  FILE_CACHE.set(key, parsed);
+  return parsed;
+}
+
+function collectExtends(node, out = []) {
+  if (!node || typeof node !== "object") {
+    return out;
+  }
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      collectExtends(item, out);
+    }
+    return out;
+  }
+  if (Array.isArray(node.extends)) {
+    for (const ref of node.extends) {
+      if (typeof ref === "string") {
+        out.push(ref);
+      }
+    }
+  }
+  for (const [key, val] of Object.entries(node)) {
+    if (key !== "extends" && key !== "content" && key !== "onboardingConfig") {
+      collectExtends(val, out);
+    }
+  }
+  return out;
+}
+
+async function resolvePresetChain(ref, sourceLabel, visited = new Set()) {
+  if (visited.has(ref)) {
+    return;
+  }
+  visited.add(ref);
+
+  let parsed;
+  try {
+    parsed = parsePreset(ref);
+  } catch (err) {
+    throw new Error(`${sourceLabel}: invalid preset "${ref}": ${err.message}`);
+  }
+
+  let presetConfig;
+  if (parsed.presetSource === "internal") {
+    presetConfig = getInternalPreset(parsed);
+    if (!presetConfig) {
+      throw new Error(`${sourceLabel}: unknown internal preset "${ref}"`);
+    }
+  } else if (parsed.presetSource === "github") {
+    try {
+      presetConfig = await fetchPreset({
+        repo: parsed.repo,
+        filePreset: parsed.presetName || "default",
+        presetPath: parsed.presetPath,
+        endpoint: "https://api.github.com/",
+        tag: parsed.tag,
+        fetch: fetchGitHubFile,
+      });
+    } catch (err) {
+      throw new Error(`${sourceLabel}: GitHub preset "${ref}" could not be resolved: ${err.message}`);
+    }
+    const copy = structuredClone(presetConfig);
+    canonicalizeRelativePresets(copy, parsed);
+    presetConfig = copy;
+  } else if (parsed.presetSource === "local") {
+    try {
+      presetConfig = await fetchPreset({
+        repo: LOCAL_REPO,
+        filePreset: parsed.presetName || "default",
+        presetPath: parsed.presetPath,
+        endpoint: "local://",
+        tag: undefined,
+        fetch: fetchGitHubFile,
+      });
+    } catch (err) {
+      throw new Error(`${sourceLabel}: local preset "${ref}" could not be resolved: ${err.message}`);
+    }
+    const copy = structuredClone(presetConfig);
+    canonicalizeRelativePresets(copy, { ...parsed, presetSource: "github", repo: LOCAL_REPO });
+    presetConfig = copy;
+  } else {
+    throw new Error(
+      `${sourceLabel}: unsupported preset source "${parsed.presetSource}" in "${ref}" (cannot verify)`,
+    );
+  }
+
+  for (const nestedRef of collectExtends(presetConfig)) {
+    await resolvePresetChain(nestedRef, `${sourceLabel} -> ${ref}`, visited);
   }
 }
 
 for (const file of CONFIG_FILES) {
   const config = JSON.parse(readFileSync(resolve(file), "utf8"));
-  const extendsList = Array.isArray(config.extends) ? config.extends : [];
-  for (const ref of extendsList) {
-    await checkPreset(ref, file);
+  for (const ref of collectExtends(config)) {
+    await resolvePresetChain(ref, file);
   }
 }
 
